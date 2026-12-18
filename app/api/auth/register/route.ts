@@ -1,5 +1,5 @@
-// API Route：利用者の登録（招待制。spec FR-137）。招待コードがあれば、招待のクリニックとロールで登録する。
-// 招待なしの登録（新しい 1 人クリニックを作る）は、環境変数 RESEMEN_OPEN_SIGNUP=1 で明示したときだけ。登録したらそのままログインする。
+// API Route：利用者の登録（spec FR-137）。招待コードがあれば、招待のクリニックとロールで登録する。
+// 招待なしの登録（新しい 1 人クリニックを作る）は、既定で受ける。環境変数 RESEMEN_OPEN_SIGNUP=0 で閉じる。登録したらそのままログインする。
 // 新しいクリニックを作るときは、種類（デモで試す／実在のデータで使う）を必ず選ぶ（選ばなければ断る。後から変えない）。招待で入るときは選ばない（招待したクリニックの種類になる）
 import { openSignup, Throttle } from "../../../../src/server/auth";
 import { UserError, badRequest, forbidden } from "../../../../src/server/errors";

@@ -13,7 +13,7 @@ services:
       - RESEMEN_TRUST_PROXY=1
       # 画面を開く Origin（https://ドメイン）。GET 以外の API は、この Origin か同じ Host からだけ受ける
       - RESEMEN_ALLOWED_ORIGINS=https://${RESEMEN_DOMAIN}
-      # 招待なしの登録を許すときだけ 1 にする（既定は閉じる）
+      # 招待なしの登録を閉じるときだけ 0 にする（既定は開く）
       - RESEMEN_OPEN_SIGNUP=${RESEMEN_OPEN_SIGNUP:-}
     volumes:
       - resemen-data:/data

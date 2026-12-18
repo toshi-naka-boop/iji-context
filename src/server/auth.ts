@@ -28,8 +28,8 @@ const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
 /** 利用者。クリニック（tenant）に属し、ロールを 1 つ持つ（FR-132）。1 人で始めたクリニックの持ち主は tenantId が自分の id */
 export type User = { id: string; login: string; name: string; tenantId: string; role: Role };
 
-/** 招待なしの登録（新しい 1 人クリニックを作る）を許すか。環境変数で明示したときだけ（FR-137。既定は閉じる） */
-export const openSignup = () => process.env.RESEMEN_OPEN_SIGNUP === "1";
+/** 招待なしの登録（新しい 1 人クリニックを作る）を許すか。既定は開く。環境変数で 0 を明示したときだけ閉じる（FR-137。2026-12-19 利用者の判断） */
+export const openSignup = () => process.env.RESEMEN_OPEN_SIGNUP !== "0";
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(16);
@@ -103,7 +103,7 @@ export function openAuth(dbFile: string) {
     return user;
   }
   /**
-   * 新しい 1 人クリニックを作って登録する（招待なし）。API からは、開放登録を明示したときだけ呼ぶ（openSignup）。
+   * 新しい 1 人クリニックを作って登録する（招待なし）。API からは、招待なしの登録を閉じていないときだけ呼ぶ（openSignup）。
    * kind はクリニックの種類（作るときに決め、変えない）。API は利用者が選んだ値を必ず渡す。省くのはテスト・スクリプトだけ（demo）
    */
   const register = (login: string, name: string, password: string, kind: TenantKind = "demo"): User => insertUser(login, name, password, null, kind);
