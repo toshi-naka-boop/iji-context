@@ -484,8 +484,9 @@ describe("real で、日付が変わったときに回る処理と、実際の�
   });
 
   it("日付が変わったリクエストで、医師確認のリマインド・保留と会議の整理が回る。同じ日のうちは回し直さない。回した日時は DB に残る", () => {
-    const u = auth().register("tick_real", "じつ", "password123", "real");
+    // 登録も固定した時計の中で行う（実際の日付で登録すると、その日より前の整理が「使い方を選ぶ前のもの」になり、数えられない）
     setNow("2026-12-01T10:00:00+09:00");
+    const u = auth().register("tick_real", "じつ", "password123", "real");
     const a = appOf(u); // 最初のリクエスト：その日の分を回す（会議の整理は、まだ一度も回していないので回る）
     expect(a.setting("caught_up_at")).toBe("2026-12-01T10:00:00+09:00");
     const reviews = () => {
