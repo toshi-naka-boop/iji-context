@@ -1,9 +1,9 @@
 "use client";
-// ログイン・登録（spec FR-72）。登録は招待制（FR-137）。招待コードで、招待されたクリニックに入る。
+// ログイン・登録（spec FR-72）。登録に招待は要らない（FR-137）。招待コードがあれば、招待されたクリニックに入る。
 // 招待なしで新しいクリニックを作るときは、「デモで試す」か「実在のデータで使う」かを選ぶ（選ばないと登録できない。後から変えない。2026-11-22 利用者の判断）
+// 説明文は置かない（2026-12-19 利用者の判断）。注意書きは、ログインのあとの同意の画面と、データを入れる各画面に出る（app/consent.tsx）
 import { useState } from "react";
-import { TENANT_KINDS, TENANT_KIND_LABELS, TENANT_KIND_NOTES as KIND_NOTES, type TenantKind } from "../../src/server/tenant-kind";
-import { Notice } from "../consent";
+import { TENANT_KINDS, TENANT_KIND_LABELS, type TenantKind } from "../../src/server/tenant-kind";
 
 export default function Login() {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -56,15 +56,14 @@ export default function Login() {
           <button role="tab" aria-selected={mode === "login"} className={mode === "login" ? "primary" : ""} onClick={() => setMode("login")}>ログイン</button>
           <button role="tab" aria-selected={mode === "register"} className={mode === "register" ? "primary" : ""} onClick={() => setMode("register")}>はじめて使う</button>
         </div>
-        <Notice />
         <form onSubmit={submit} className="chart-field" style={{ gap: 10 }}>
           <label className="chart-field">
-            <span>ログイン ID（英数字と _ . - の 3〜32 文字）</span>
+            <span>ログイン ID{mode === "register" ? "（英数字と _ . - の 3〜32 文字）" : ""}</span>
             <input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" required />
           </label>
           {mode === "register" && (
             <label className="chart-field">
-              <span>呼ばれたい名前（メンターはこの名前に「さん」を付けて呼びます）</span>
+              <span>呼ばれたい名前</span>
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} required />
             </label>
           )}
@@ -74,17 +73,17 @@ export default function Login() {
           </label>
           {mode === "register" && (
             <label className="chart-field">
-              <span>招待コード（事務長から受け取ったもの）</span>
+              <span>招待コード（お持ちの方のみ）</span>
               <input value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} maxLength={64} autoComplete="off" />
             </label>
           )}
           {mode === "register" && !invited && (
             <fieldset className="chart-field" style={{ border: "none", padding: 0, margin: 0 }}>
-              <legend>新しいクリニックの使い方（作ったあとは変えられません）</legend>
+              <legend>使い方（あとから変えられません）</legend>
               {TENANT_KINDS.map((k) => (
                 <label key={k} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
                   <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
-                  <span><strong>{TENANT_KIND_LABELS[k]}</strong><br /><span className="muted">{KIND_NOTES[k]}</span></span>
+                  <strong>{TENANT_KIND_LABELS[k]}</strong>
                 </label>
               ))}
             </fieldset>
@@ -92,9 +91,6 @@ export default function Login() {
           <button className="primary" type="submit" disabled={busy}>{busy ? "…" : mode === "login" ? "ログイン" : "登録してはじめる"}</button>
         </form>
         {err && <div className="notice warn">{err}</div>}
-        {mode === "register" && (
-          <p className="muted">招待コードで登録すると、招待されたクリニックに入ります（クリニックの使い方は、招待したクリニックのものになります）。ほかのクリニックの操作とは混ざりません。同梱のデータは合成データです。</p>
-        )}
       </div>
     </main>
   );

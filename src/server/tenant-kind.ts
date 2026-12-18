@@ -7,7 +7,7 @@ export type TenantKind = (typeof TENANT_KINDS)[number];
 
 export const TENANT_KIND_LABELS: Record<TenantKind, string> = { demo: "デモで試す", real: "実在のデータで使う" };
 
-/** 種類ごとの説明（登録の画面と、未定のクリニックで選ぶ画面に出す） */
+/** 種類ごとの説明（未定のクリニックで選ぶ画面に出す） */
 export const TENANT_KIND_NOTES: Record<TenantKind, string> = {
   demo: "作り物のデータ（症例・院内ルール・見本の UKE）入りで始まります。今日はデモの日付で、事務長が日付を進められます。",
   real: "作り物のデータは入れず、見せません。今日は実際の日付（日本時間）で、日付は進められません。実在の患者のデータを入れられます。入れる前に注意書きへの同意を求めます。入れるかは、医療機関の責任で決めてください。",
