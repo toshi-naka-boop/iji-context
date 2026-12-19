@@ -139,23 +139,24 @@ describe("医師確認の回答と承認", () => {
   });
 });
 
-describe("招待制の登録", () => {
+describe("登録と招待", () => {
   const register = async (body: unknown) => (await import("../../app/api/auth/register/route")).POST(post("/api/auth/register", null, body));
   const invite = async (cookie: string, role: Role) => (await import("../../app/api/invites/route")).POST(post("/api/invites", cookie, { role }));
 
-  it("招待なしの登録は断る。環境変数で開放を明示したときだけ、新しい 1 人クリニックができる", async () => {
+  it("招待なしの登録で、新しい 1 人クリニックができる。環境変数で閉じたときは断る", async () => {
+    process.env.RESEMEN_OPEN_SIGNUP = "0";
     const closed = await register({ login: "walk_in", name: "とびこみ", password: "password123" });
     expect(closed.status).toBe(403);
     expect((await closed.json()).error).toContain("招待コード");
     expect(auth().login("walk_in", "password123")).toBeNull();
 
-    process.env.RESEMEN_OPEN_SIGNUP = "1";
+    // 何も設定しなければ開いている
+    delete process.env.RESEMEN_OPEN_SIGNUP;
     // クリニックの種類を選ばないと、開放していても登録できない
     const unchosen = await register({ login: "walk_in", name: "とびこみ", password: "password123" });
     expect(unchosen.status).toBe(400);
     expect(auth().login("walk_in", "password123")).toBeNull();
     const open = await register({ login: "walk_in", name: "とびこみ", password: "password123", kind: "real" });
-    delete process.env.RESEMEN_OPEN_SIGNUP;
     expect(open.status).toBe(200);
     expect((await open.json()).kind).toBe("real");
     expect(open.headers.get("set-cookie")).toContain("resemen_session=");
