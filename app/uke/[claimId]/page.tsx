@@ -27,6 +27,7 @@ import { handPremiseKey, isConditionalHand } from "../../../src/uke/premise";
 import { PremiseCheckInput, type PremiseCheckView } from "../../premise-check";
 import { TopBar } from "../../nav";
 import { PageGuide } from "../../page-guide";
+import { claimNav, type ClaimNav, type NavFile } from "../../../src/uke/nav";
 
 /** 施設基準の印（design.md §15-5）。G10 が動いたときは申告の三値、動かないときは「届出が要ります」 */
 const KIJUN_MARK = { held: "申告あり", not: "申告では持たない", unknown: "申告が分からない" } as const;
@@ -119,6 +120,17 @@ const certaintyOf = (f: Finding): "確定" | "条件つき" => (f.params?.g11Fir
 /** 指摘を出す順（種類ごと） */
 const KINDS = ["背反", "区分誤り", "要件不足", "不一致", "取り忘れ", "記載もれ"];
 
+/** 取り込んだ全件の中での位置（何件中の何件目）と、前・次のレセプトへの移動。画面の上と下に置く */
+function ClaimPager({ nav }: { nav: ClaimNav }) {
+  return (
+    <nav aria-label="取り込んだレセプトの前後" className="notice" style={{ display: "flex", gap: 16, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", margin: "0 0 12px" }}>
+      {nav.prev ? <a href={`/uke/${encodeURIComponent(nav.prev.claimId)}`}>← 前のレセプト（{nav.prev.label}）</a> : <span className="muted">← 前はありません</span>}
+      <strong>取り込んだ {nav.total} 件中 {nav.index} 件目</strong>
+      {nav.next ? <a href={`/uke/${encodeURIComponent(nav.next.claimId)}`}>次のレセプト（{nav.next.label}） →</a> : <span className="muted">最後のレセプトです</span>}
+    </nav>
+  );
+}
+
 export default function UkeClaimCheck() {
   const { clerk: user, ready } = useClerk();
   const role = useRole();
@@ -131,6 +143,12 @@ export default function UkeClaimCheck() {
   const [rev, setRev] = useState("");
   const [trial, setTrial] = useState<Trial | null>(null);
   const [reviewMsg, setReviewMsg] = useState("");
+  /** 取り込んだ全件の中での位置と前後（一覧を読めなければ出さない。点検は止めない） */
+  const [nav, setNav] = useState<ClaimNav | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    getJson<NavFile[]>("/api/uke").then((list) => setNav(claimNav(list, claimId))).catch(() => setNav(null));
+  }, [user, claimId]);
   useEffect(() => {
     if (!user) return;
     getJson<Check>(`/api/uke/claims/${encodeURIComponent(claimId)}/check`)
@@ -220,7 +238,8 @@ export default function UkeClaimCheck() {
       <PageGuide who="yusti" title="取り込んだレセプトの点検" tag="RULE ENGINE">
         取り込んだ UKE に書いてあるとおりのまま、決まった規則で点検した結果です。行もコメントも入れ替えていません。点検の結果は記録しません。「情報不足」の項目に、確かめた答えを残すと、その答えだけが残り、点検をやり直します。
       </PageGuide>
-      <p style={{ margin: "0 0 12px" }}><a href="/uke">← UKE 取り込みに戻る</a></p>
+      <p style={{ margin: "0 0 12px" }}><a href="/uke">← UKE 取り込みに戻る（全件の一覧）</a></p>
+      {nav && <ClaimPager nav={nav} />}
       <FindingLevels />
       {err && <div className="notice warn">{err}</div>}
       {head && (
@@ -461,6 +480,7 @@ export default function UkeClaimCheck() {
           )}
         </section>
       )}
+      {nav && head && <div style={{ marginTop: 16 }}><ClaimPager nav={nav} /></div>}
     </main>
   );
 }

@@ -11,6 +11,7 @@ import { Notice } from "../consent";
 import { PageGuide } from "../page-guide";
 import { getJson } from "../get-json";
 import { ClaimsSummary } from "./claims-summary";
+import { claimLabel, takenCount, takenFiles } from "../../src/uke/nav";
 
 /** 取り込むと一覧に並ぶ見本（受け入れの症例 K12・K13。合成の接続先が構造化データを返す） */
 const MORE_SAMPLE = "kozoka.UKE";
@@ -30,6 +31,12 @@ type Uke = {
 /** 取り込んだあとの主な入口：点検できる（版があり、読める）最初のレセプト。なければ最初のレセプト（試算を開く） */
 const firstOf = (u: Uke) => (u.receipts.find((r) => r.revisionId !== null && !r.unreadable) ?? u.receipts[0]).claimId;
 
+/** 操作の前後の一覧を比べて、いま取り込んだファイルを返す（前は取り込んでいなくて、いま取り込んであるもの） */
+function justTaken(before: Uke[], after: Uke[]): Uke | null {
+  const had = new Set(takenFiles(before).map((u) => u.name));
+  return takenFiles(after).find((u) => !had.has(u.name)) ?? null;
+}
+
 export default function UkeImport() {
   const { clerk: user, ready } = useClerk();
   const [list, setList] = useState<Uke[]>([]);
@@ -37,6 +44,8 @@ export default function UkeImport() {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
+  /** いまの操作で取り込んだファイル（レセプトの件数を知らせる）。取り込みのたびに入れ替える */
+  const [taken, setTaken] = useState<Uke | null>(null);
   /** 消せるのは事務長とベテラン（サーバーでも確かめる） */
   const [canDelete, setCanDelete] = useState(false);
   /** 実在のデータで使うクリニックか */
@@ -55,6 +64,7 @@ export default function UkeImport() {
     if (!window.confirm(`このファイル（レセプト ${u.receipts.length} 件）を消します。原本と、このファイルのレセプトの点検の記録・請求ごとに確かめた事実（情報不足の項目に残した答え）・医師確認・メンターとのやり取りが消え、元に戻せません。AI のサービス側に送った内容は消せません。消しますか？`)) return;
     setErr("");
     setDone("");
+    setTaken(null);
     const r = await fetch(`/api/uke/uploads/${u.name.slice(0, 64)}`, { method: "DELETE" });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return setErr(d.error ?? "消せませんでした");
@@ -67,6 +77,7 @@ export default function UkeImport() {
     const d = await r.json();
     if (!r.ok) return setErr(d.error ?? "エラー");
     setList(d);
+    setTaken(justTaken(list, d));
   }
   /** 選んだファイルを送る。大きすぎるファイルは送る前に断る（サーバーでも同じ上限で確かめる） */
   async function upload() {
@@ -82,7 +93,8 @@ export default function UkeImport() {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) return setErr(d.error ?? "アップロードできませんでした");
       setList(d);
-      setDone("取り込みました。月末の点検は、上の「取り込んだレセプトの全件」の一覧から行います（UKE に書いてあるとおりに点検し、摘要欄の記載まで見ます）。行の「開く」から、その請求の点検と、版を選ぶ試算を開けます。");
+      setTaken(justTaken(list, d));
+      setDone("月末の点検は、上の「取り込んだレセプトの全件」の一覧から行います（UKE に書いてあるとおりに点検し、摘要欄の記載まで見ます）。行の「開く」から、その請求の点検と、版を選ぶ試算を開けます。");
     } catch {
       setErr("アップロードできませんでした。通信の状態を確かめて、もう一度試してください");
     } finally {
@@ -109,6 +121,34 @@ export default function UkeImport() {
           ))}
         </div>
       )}
+      {(() => {
+        const n = takenCount(list);
+        return (
+          <section className="card" style={{ margin: "0 0 16px" }} aria-label="取り込んだデータの件数">
+            <div className="card-body">
+              <div style={{ display: "flex", gap: 32, alignItems: "flex-end", flexWrap: "wrap" }}>
+                <div><div className="muted">取り込んだレセプト</div><span className="num" style={{ fontSize: 32 }}>{n.receipts}</span><span className="muted"> 件</span></div>
+                <div><div className="muted">取り込んだファイル</div><span className="num" style={{ fontSize: 32 }}>{n.files}</span><span className="muted"> 本</span></div>
+                {n.files === 0 && <div className="muted">まだ取り込んでいません。下から取り込むと、ここに件数が出ます。</div>}
+              </div>
+              {takenFiles(list).length > 0 && (
+                <ul style={{ margin: "12px 0 0", paddingLeft: 20 }}>
+                  {takenFiles(list).map((u) => (
+                    <li key={u.name}>
+                      {u.uploaded ? `アップロードした UKE（${u.name.slice(0, 8)}）` : u.name}：{u.unreadable || u.payer === null ? "読めません（0 件）" : `${u.receipts.length} 件${u.receipts.length > 0 ? `（${u.receipts.map((r) => claimLabel(u.uploaded, r.claimId)).join("・")}）` : ""}`}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {taken && (
+                <div className="notice ok" role="status" style={{ margin: "12px 0 0" }}>
+                  <strong>いま取り込みました：レセプト {taken.receipts.length} 件</strong>（{taken.uploaded ? `アップロードした UKE（${taken.name.slice(0, 8)}）` : taken.name}）。下の「取り込んだレセプトの全件」の一覧に、この {taken.receipts.length} 件を足して並べています。
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })()}
       <ClaimsSummary tick={list} />
       <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
         {list.map((u) => u.unreadable || u.payer === null ? (
@@ -195,7 +235,7 @@ export default function UkeImport() {
           </p>
           <Notice />
           <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-            <input type="file" accept=".UKE,.uke" aria-label="アップロードする UKE のファイル" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setDone(""); setErr(""); }} />
+            <input type="file" accept=".UKE,.uke" aria-label="アップロードする UKE のファイル" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setDone(""); setErr(""); setTaken(null); }} />
             <button className="primary" disabled={!file || busy} onClick={upload}>{busy ? "確かめています…" : "アップロードして取り込む"}</button>
           </div>
           {done && <p style={{ margin: "12px 0 0" }}>{done}</p>}
